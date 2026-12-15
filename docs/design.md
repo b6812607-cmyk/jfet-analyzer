@@ -3,7 +3,7 @@
 Derived from `docs/superpowers/specs/2026-12-15-fet-bias-web-app-design.md`.
 
 ```mermaid
-flowchart LR
+flowchart TD
     IN["Input<br/>I_DSS · V_P · R_S · R_D · V_DD<br/>(V, mA, kΩ)"]
     VAL["Validation"]
     TM["Transfer Model<br/>I_D = I_DSS (1 − V_GS / V_P)²"]
