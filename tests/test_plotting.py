@@ -46,8 +46,21 @@ def test_axis_ranges():
     assert fig.layout.yaxis.range[1] == pytest.approx(13.2)
 
 
-def test_invalid_q_is_hollow_and_labelled():
-    fig, _ = _fig(v_dd=10.0, r_d=3300.0)
+@pytest.mark.parametrize("override, region", [
+    ({"v_dd": 10.0, "r_d": 3300.0}, "ohmic"),
+    ({"r_s": 0.0}, "invalid"),
+])
+def test_invalid_q_is_hollow_and_has_no_guide_lines(override, region):
+    fig, q = _fig(**override)
+    assert q.region == region
     marker = fig.data[2]
     assert marker.marker.symbol == "circle-open"
-    assert any("not valid" in (a.text or "") for a in fig.layout.annotations)
+    assert marker.marker.color == "#d62728"
+    # Guide lines would imply the unphysical point is a real answer.
+    assert len(fig.layout.shapes) == 0
+    assert [a.text for a in fig.layout.annotations] == ["not valid"]
+
+
+def test_valid_q_gets_guide_lines():
+    fig, _ = _fig()
+    assert len(fig.layout.shapes) == 2

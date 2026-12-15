@@ -77,8 +77,9 @@ numbers off the screen.
 | Drain current | `I_DQ` | mA |
 | Drain-source voltage | `V_DSQ` | V |
 
-Internally the solver uses SI (A, V, Ω); conversion happens only at the
-Streamlit edge in `app.py`.
+Internally the solver uses SI (A, V, Ω); conversion to mA and kΩ happens only
+where values are shown — `app.py`, `report.py`, `plotting.py` and
+`schematic.py` — never in the solver.
 
 `R_G` is drawn in the schematic because it is part of the circuit, but it is
 not an input: the gate current of a JFET is zero, so `I_G·R_G = 0` and the

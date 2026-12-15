@@ -47,10 +47,11 @@ except ValueError as exc:
 
 st.plotly_chart(build_figure(i_dss, v_p, r_s, q))
 
-circuit_png = Path(tempfile.gettempdir()) / "fet-bias-circuit.png"
+circuit_png = Path(tempfile.NamedTemporaryFile(suffix=".png", delete=False).name)
 draw_circuit(v_dd, r_d, r_s,
              q if q.region == "saturation" else None).save(str(circuit_png), dpi=150)
 st.image(str(circuit_png), caption="Self-bias circuit")
+circuit_png.unlink(missing_ok=True)
 
 numbers, verdict = format_results(q)
 st.markdown(numbers)

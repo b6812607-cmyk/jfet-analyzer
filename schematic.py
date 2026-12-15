@@ -34,7 +34,7 @@ def draw_circuit(v_dd: float, r_d: float, r_s: float,
     pass ``None`` unless the operating point is valid, because in the ohmic
     region those currents are not what the real circuit carries.
     """
-    d = schemdraw.Drawing()
+    d = schemdraw.Drawing(margin=0.28)
 
     rail_y = 9.0
     jfet_top = 6.5
@@ -47,15 +47,15 @@ def draw_circuit(v_dd: float, r_d: float, r_s: float,
         f"V_DD = {v_dd:g} V", loc="right")
 
     d += elm.Resistor().at((0, rail_y)).down().to((0, jfet_top))
-    d += elm.Label().at((-1.0, (rail_y + jfet_top) / 2)).label(
-        f"R_D\n{r_d / 1000:.1f} kΩ", loc="right", fontsize=9)
+    d += elm.Label().at((-0.8, (rail_y + jfet_top) / 2)).label(
+        f"R_D\n{r_d / 1000:.1f} kΩ", loc="left", fontsize=9)
 
     _jfet(d, 0.0, jfet_top, jfet_h)
     d += elm.Label().at((1.1, gate_y + 0.55)).label("Q1", loc="right")
 
     d += elm.Resistor().at((0, jfet_top - jfet_h)).down().to((0, ground_y))
-    d += elm.Label().at((-1.0, (jfet_top - jfet_h + ground_y) / 2)).label(
-        f"R_S\n{r_s / 1000:.1f} kΩ", loc="right", fontsize=9)
+    d += elm.Label().at((-0.8, (jfet_top - jfet_h + ground_y) / 2)).label(
+        f"R_S\n{r_s / 1000:.1f} kΩ", loc="left", fontsize=9)
     d += elm.Ground().at((0, ground_y))
 
     gate_x = -2.0
@@ -64,8 +64,8 @@ def draw_circuit(v_dd: float, r_d: float, r_s: float,
     d += elm.Line().at((gate_x, ground_y)).to((0, ground_y))
     d += elm.Dot().at((0, ground_y))
 
-    d += elm.Label().at((gate_x - 1.0, gate_y - 0.6)).label("R_G", loc="left")
-    d += elm.Label().at((gate_x - 1.0, gate_y - 1.1)).label(
+    d += elm.Label().at((gate_x - 0.65, gate_y - 0.6)).label("R_G", loc="left")
+    d += elm.Label().at((gate_x - 0.65, gate_y - 1.1)).label(
         "I_G = 0 => V_G = 0 V", loc="left", fontsize=8)
 
     if q is not None:
