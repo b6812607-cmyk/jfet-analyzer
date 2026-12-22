@@ -175,6 +175,6 @@ which also covers `R_S = 0`. The operating region is checked with
 python -m pytest -q
 ```
 
-Expected result: `73 passed` (includes 39 tests for the transfer and self-bias
-CLI project plus 34 tests for the legacy prototype modules still in the
-repository).
+Expected result: `39 passed` — 19 tests for the transfer characteristic and
+20 for the self-bias solver, covering Lab 05 cases J1–J6, input validation,
+plot axis/units, and both CLIs.

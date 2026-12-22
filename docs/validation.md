@@ -173,7 +173,7 @@ ValueError: V_GS must be <= 0 V (valid range V_P <= V_GS <= 0)
 
 ```text
 > python -m pytest -q
-73 passed
+39 passed
 ```
 
 `tests/test_transfer.py` covers J1–J3, cutoff, `V_GS > 0`, invalid `IDSS`/`VP`,
