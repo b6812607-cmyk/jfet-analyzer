@@ -73,15 +73,17 @@ def test_report_shows_values_with_units_and_success_line():
 def test_cli_defaults_print_analysis(capsys):
     main([])
     out = capsys.readouterr().out
-    assert "IDQ  = 2.26 mA" in out
-    assert "VDSQ = 12.76 V" in out
+    assert "VDD=15 V  RD=2 kOhm  RS=1 kOhm  IDSS=8 mA  VP=-4 V" in out
+    assert "IDQ  = 2.00 mA" in out
+    assert "VGSQ = -2.00 V" in out
+    assert "VDSQ = 9.00 V" in out
     assert "SATURATION" in out
 
 
 def test_cli_accepts_five_arguments_and_warns(capsys):
-    main(["10", "3.3", "1", "12", "-4"])
+    main(["6", "2", "1", "8", "-4"])
     out = capsys.readouterr().out
-    assert "VDSQ = 0.27 V" in out
+    assert "VDSQ = 0.00 V" in out
     assert "WARNING" in out
 
 

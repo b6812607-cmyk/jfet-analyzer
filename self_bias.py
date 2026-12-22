@@ -108,7 +108,7 @@ def main(argv=None) -> BiasResult:
         except ValueError:
             raise SystemExit("all five arguments must be numbers")
     else:
-        v_dd, r_d, r_s, i_dss, v_p = 20.0, 2.2, 1.0, 12.0, -4.0
+        v_dd, r_d, r_s, i_dss, v_p = 15.0, 2.0, 1.0, 8.0, -4.0
 
     try:
         result = solve_self_bias(v_dd, r_d, r_s, i_dss, v_p)

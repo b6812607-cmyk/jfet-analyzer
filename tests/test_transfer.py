@@ -53,3 +53,30 @@ def test_plot_labels_units_and_saves_file(tmp_path):
     assert out.stat().st_size > 5000
     assert len(ax.lines[0].get_xdata()) == 201
     plt.close(fig)
+
+
+def test_cli_defaults_to_8ma_vp_minus_4(tmp_path, monkeypatch, capsys):
+    import transfer
+    monkeypatch.setattr(transfer, "PLOT_PATH", str(tmp_path / "out.png"))
+    transfer.main([])
+    out = capsys.readouterr().out
+    assert "V_GS from -4.0 V to 0.0 V" in out
+    assert "I_D at V_GS = -2.0 V: 2.00 mA" in out
+    assert "I_D at V_GS = 0 V (I_DSS): 8.00 mA" in out
+    assert (tmp_path / "out.png").exists()
+
+
+def test_cli_accepts_idss_and_vp_arguments(tmp_path, monkeypatch, capsys):
+    import transfer
+    monkeypatch.setattr(transfer, "PLOT_PATH", str(tmp_path / "out.png"))
+    transfer.main(["10", "-4"])
+    out = capsys.readouterr().out
+    assert "I_D at V_GS = -2.0 V: 2.50 mA" in out
+    assert "I_D at V_GS = 0 V (I_DSS): 10.00 mA" in out
+
+
+def test_cli_rejects_positive_vp(capsys):
+    import transfer
+    with pytest.raises(SystemExit) as exc:
+        transfer.main(["8", "4"])
+    assert "V_P must be negative" in str(exc.value)

@@ -1,103 +1,180 @@
-# FET Bias Web App
+# JFET Analyzer — N-channel JFET Transfer & Self-Bias (CLI)
 
-A one-screen Streamlit tool that solves the DC operating point of an
-N-channel JFET in the **self-bias** configuration, plots the transfer
-characteristic with the Q-point marked, and draws the matching schematic.
-Built for a second-year EE lab (Lab 5) that has to fit in one 3-hour session.
+Standalone Python CLI project for Lab 05 (ENG29 2121). It analyses an
+N-channel JFET using the Shockley DC model:
 
-แอปนี้คำนวณจุดทำงาน (Q-point) ของ JFET แบบ N-channel ในวงจร self-bias
-ด้วยสมการ Shockley แล้ววาดกราฟ characteristic และวงจรให้อัตโนมัติ
-กรอกค่า I_DSS, V_P, R_S, R_D และ V_DD แล้วอ่านผลได้ทันที
+- builds the transfer characteristic `I_D` vs `V_GS` from `IDSS` and `VP`,
+  saves a labelled plot to `outputs/transfer_curve.png`;
+- solves the DC self-bias circuit (gate grounded, `I_G ≈ 0`,
+  `V_GS = -I_D·R_S`), selects the physical root in `VP <= V_GS <= 0`, reports
+  `IDQ`, `VGSQ`, `VDSQ`, and checks `V_DS >= V_GS - VP`;
+- prints a `WARNING` instead of a success when the saturation model does not
+  apply (ohmic region or negative `V_DS`).
 
-## Install and run
+No web app, GUI or SPICE is used. A simple Matplotlib plot is the only output
+file.
+
+## Requirements and Install
+
+- Python 3.10+
+- `matplotlib` (plot), `pytest` (tests)
 
 ```bash
-pip install -r requirements.txt
-streamlit run app.py
+python -m pip install -r requirements.txt
 ```
 
-The app opens at <http://localhost:8501>.
-
-## The model
-
-Shockley's equation in saturation:
-
-```
-I_D = I_DSS · (1 - V_GS / V_P)²
-```
-
-The self-bias gate voltage, set by the source resistor:
-
-```
-V_GS = -I_D · R_S
-```
-
-Substituting one into the other gives a quadratic in `I_D`. Only the smaller
-root is physical, and this app uses its rationalised closed form:
-
-```
-I_DQ = 2·I_DSS / (2·I_DSS·k + 1 + √(4·I_DSS·k + 1)),   k = R_S / |V_P|
-```
-
-which also covers `R_S = 0` without a special case. The drain voltage follows
-from the loop: `V_DSQ = V_DD - I_DQ·(R_D + R_S)`.
-
-The Shockley model only holds in **saturation**. The app checks
-`V_DSQ ≥ V_GSQ − V_P` and reports one of three verdicts:
-
-| Condition | Verdict |
-| --- | --- |
-| `V_DSQ < 0` | invalid — no operating point with these resistors |
-| `V_DSQ ≥ V_GSQ − V_P` | saturation — the model applies |
-| otherwise | ohmic — the model does not apply, Q-point not valid |
-
-An invalid point is still plotted, but hollow red and labelled `not valid`;
-the schematic then shows component values only, with no computed currents.
-
-## Sign convention
-
-`V_P` is the **pinch-off voltage of the N-channel JFET and is negative**
-(typically −2 V to −8 V). Enter it as a negative number; a positive value is
-rejected with a plain-English error, because it describes a P-channel device.
+If you only want to run the CLI, `python -m pip install matplotlib` is enough.
 
 ## Units
 
-The whole app works in volts, milliamps and kilohms. Because
-`mA × kΩ = V`, Ohm's law and the bias line need no scaling when you read
-numbers off the screen.
+All inputs and outputs use **V, mA, kΩ**. Because `mA × kΩ = V`, Ohm's law
+and the bias equation need no conversion factors. Console output spells the
+resistance unit `kOhm` for Windows console compatibility.
 
-| Quantity | Symbol | Unit |
-| --- | --- | --- |
-| Saturation current | `I_DSS` | mA |
-| Pinch-off voltage | `V_P` | V (negative) |
-| Source resistor | `R_S` | kΩ |
-| Drain resistor | `R_D` | kΩ |
-| Supply voltage | `V_DD` | V |
-| Gate-source voltage | `V_GSQ` | V |
-| Drain current | `I_DQ` | mA |
-| Drain-source voltage | `V_DSQ` | V |
+| Quantity | Symbol | Unit | Rule |
+| --- | --- | --- | --- |
+| Saturation current | `IDSS` | mA | finite, `> 0` |
+| Pinch-off voltage | `VP` | V | finite, `< 0` (N-channel) |
+| Gate-source voltage | `VGS` | V | `<= VP` → cutoff; `VP < VGS <= 0` → Shockley; `> 0` → error |
+| Supply voltage | `VDD` | V | finite, `> 0` |
+| Drain resistor | `RD` | kΩ | finite, `>= 0` |
+| Source resistor | `RS` | kΩ | finite, `>= 0` |
 
-Internally the solver uses SI (A, V, Ω); conversion to mA and kΩ happens only
-where values are shown — `app.py`, `report.py`, `plotting.py` and
-`schematic.py` — never in the solver.
+## Run 1 — Transfer Characteristic
 
-`R_G` is drawn in the schematic because it is part of the circuit, but it is
-not an input: the gate current of a JFET is zero, so `I_G·R_G = 0` and the
-gate sits at 0 V regardless of its value.
+Default values match Lab 05 Step 5: `IDSS = 8 mA`, `VP = -4 V`.
+Optional arguments: `python transfer.py [IDSS(mA) VP(V)]`.
 
-## Layout
+```bash
+python transfer.py
+```
+
+Actual output:
+
+```text
+Transfer characteristic: 201 points, V_GS from -4.0 V to 0.0 V
+I_D at V_GS = V_P = -4.0 V (cutoff): 0.00 mA
+I_D at V_GS = -2.0 V: 2.00 mA
+I_D at V_GS = 0 V (I_DSS): 8.00 mA
+Saved plot: outputs/transfer_curve.png
+```
+
+The generated plot is committed at `outputs/transfer_curve.png`. Axes are
+labelled `V_GS (V)` and `I_D (mA)`.
+
+Change `IDSS` and rerun to see the curve change:
+
+```bash
+python transfer.py 10 -4
+```
+
+```text
+Transfer characteristic: 201 points, V_GS from -4.0 V to 0.0 V
+I_D at V_GS = V_P = -4.0 V (cutoff): 0.00 mA
+I_D at V_GS = -2.0 V: 2.50 mA
+I_D at V_GS = 0 V (I_DSS): 10.00 mA
+Saved plot: outputs/transfer_curve.png
+```
+
+Invalid input is rejected:
+
+```bash
+python transfer.py 8 4
+```
+
+```text
+Input error: V_P must be negative for an N-channel JFET (e.g. -4 V)
+```
+
+(exit code 1)
+
+## Run 2 — Self-Bias Q-Point
+
+Default values match Lab 05 Step 6: `VDD = 15 V`, `RD = 2 kΩ`, `RS = 1 kΩ`,
+`IDSS = 8 mA`, `VP = -4 V`.
+Optional arguments: `python self_bias.py [VDD RD RS IDSS VP]`.
+
+```bash
+python self_bias.py
+```
+
+Actual output:
+
+```text
+N-channel JFET self-bias analysis (gate grounded, IG = 0 => VGS = -ID*RS)
+VDD=15 V  RD=2 kOhm  RS=1 kOhm  IDSS=8 mA  VP=-4 V
+IDQ  = 2.00 mA
+VGSQ = -2.00 V
+VDSQ = 9.00 V
+SATURATION: VDSQ = 9.00 V >= VGSQ - VP = 2.00 V -> Shockley model valid
+```
+
+Change only `VDD` to `6 V` to see the warning when saturation assumptions
+fail:
+
+```bash
+python self_bias.py 6 2 1 8 -4
+```
+
+```text
+N-channel JFET self-bias analysis (gate grounded, IG = 0 => VGS = -ID*RS)
+VDD=6 V  RD=2 kOhm  RS=1 kOhm  IDSS=8 mA  VP=-4 V
+IDQ  = 2.00 mA
+VGSQ = -2.00 V
+VDSQ = 0.00 V
+WARNING: ohmic region: VDSQ = 0.00 V < VGSQ - VP = 2.00 V -> saturation model does not apply; this Q-point is not valid
+```
+
+## Model
+
+Shockley's equation in saturation (`VP < 0` for N-channel):
+
+```text
+I_D = I_DSS · (1 - V_GS / V_P)²      for V_P <= V_GS <= 0
+I_D = 0                               for V_GS <= V_P (cutoff)
+```
+
+Self-bias circuit (gate grounded, `I_G ≈ 0`):
+
+```text
+V_GS = -I_D · R_S
+V_DS = V_DD - I_D · (R_D + R_S)
+```
+
+Substituting gives a quadratic in `I_D`. Only the smaller root satisfies
+`V_P <= V_GS <= 0`; it is evaluated with the rationalised form:
+
+```text
+I_DQ = 2·I_DSS / (2·I_DSS·k + 1 + √(4·I_DSS·k + 1)),   k = R_S / |V_P|
+```
+
+which also covers `R_S = 0`. The operating region is checked with
+`V_DSQ >= V_GSQ - V_P`:
+
+| Condition | Verdict |
+| --- | --- |
+| `V_DSQ < 0` | `WARNING` — negative `V_DSQ`, no valid operating point |
+| `V_DSQ >= V_GSQ - V_P` | `SATURATION` — Shockley model valid |
+| otherwise | `WARNING` — ohmic region, saturation model does not apply |
+
+## Files
 
 | File | Role |
 | --- | --- |
-| `jfet.py` | `QPoint` dataclass, `solve_bias`, input validation |
-| `report.py` | `format_results` — display strings and region verdict |
-| `plotting.py` | `build_figure` — transfer characteristic with Q-point |
-| `schematic.py` | `draw_circuit` — self-bias schematic |
-| `app.py` | Streamlit widgets, unit conversion, layout |
-| `tests/` | pytest suite, including Streamlit `AppTest` smoke tests |
+| `transfer.py` | `validate_params`, `id_transfer`, `transfer_data`, `plot_transfer`, CLI `main` |
+| `self_bias.py` | `BiasResult`, `solve_self_bias`, `format_report`, CLI `main` |
+| `outputs/transfer_curve.png` | Transfer characteristic plot for `IDSS = 8 mA`, `VP = -4 V` |
+| `docs/ideas.md` | Student brainstorm (Before AI) and AI review |
+| `docs/design.md` | Problem statement, requirements, acceptance criteria, I/O contract, data flow and module roles |
+| `docs/validation.md` | Hand calculations and J1–J6 observed results with PASS/FAIL |
+| `tests/test_transfer.py`, `tests/test_self_bias.py` | Unit and CLI tests for the transfer and self-bias parts |
 
 ## Tests
 
 ```bash
 python -m pytest -q
 ```
+
+Expected result: `73 passed` (includes 39 tests for the transfer and self-bias
+CLI project plus 34 tests for the legacy prototype modules still in the
+repository).
