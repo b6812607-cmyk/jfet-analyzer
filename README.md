@@ -1,4 +1,81 @@
-# JFET Analyzer — N-channel JFET Transfer & Self-Bias (CLI)
+# FET Bias & Q-Point Analyzer — Lab 06 (ENG29 2121)
+
+Web application developed from the Lab 05 JFET Analyzer. It supports all nine
+N-channel DC cases **EE01–EE09** (JFET, d-MOSFET, e-MOSFET) and recomputes every
+Q-point, node voltage, status and chart from the current request inputs only.
+
+## Run the Lab 06 web app
+
+The web app uses **only the Python standard library** (no Flask/Node install):
+
+```bash
+python app.py
+# open http://127.0.0.1:8000
+```
+
+Optional: `python app.py --port 8080`. Each input change sends a fresh
+`POST /api/analyze` request; stale responses are ignored and invalid input
+returns `Input Invalid` instead of a stale Q-point.
+
+### Supported cases and default presets
+
+| Case | Device | Bias | Default values |
+| --- | --- | --- | --- |
+| EE01 | JFET | Fixed | VDD=15, RD=2, RS=0, RG=1000, IDSS=8, VP=-4, VG=-1 |
+| EE02 | JFET | Self-Bias | VDD=15, RD=2, RS=1, IDSS=8, VP=-4 |
+| EE03 | JFET | Voltage-Divider | VDD=15, RD=1, RS=1, R1=400, R2=100, IDSS=8, VP=-4 |
+| EE04 | d-MOSFET | Fixed | VDD=15, RD=0.5, RS=0, IDSS=8, VP=-4, VG=+1 |
+| EE05 | d-MOSFET | Self-Bias | VDD=15, RD=2, RS=1, IDSS=8, VP=-4 |
+| EE06 | d-MOSFET | Voltage-Divider | VDD=15, RD=0.5, RS=0.2, R1=400, R2=100, IDSS=8, VP=-4 |
+| EE07 | e-MOSFET | Fixed | VDD=15, RD=2, RS=0, VT=2, K=1, VG=+4 |
+| EE08 | e-MOSFET | Voltage-Divider | VDD=15, RD=2, RS=0.5, R1=200, R2=100, VT=2, K=0.5 |
+| EE09 | e-MOSFET | Feedback | VDD=12, RD=2, RS=0, VT=2, K=1 (RG from Drain to Gate) |
+
+Extra test buttons: **EE02 VDD=6 V (Warning)**, **EE07 VG<VT (Cutoff)** and
+**EE01 VG>0 (Warning)**. Units are V, mA, kΩ and K in mA/V² (mA × kΩ = V);
+all node voltages reference ground = 0 V. RG has no ideal DC effect because
+IG ≈ 0 (in EE09 it is the Drain→Gate feedback resistor, so VG = VD).
+
+### Architecture
+
+| File | Role |
+| --- | --- |
+| `app.py` | Stdlib HTTP server: `/`, `/static/*`, `/api/presets`, `/api/analyze`, `/api/health` |
+| `fet_analyzer.py` | Validation, transfer models, physical-root solver, region checks, equations and chart data |
+| `static/index.html` | Lab 06 UI layout |
+| `static/style.css` | Responsive engineering UI styling |
+| `static/app.js` | Live API calls, dynamic inputs/presets, SVG schematic, two separate SVG charts |
+| `tests/test_fet_analyzer.py` | `unittest` cases for EE01–EE09, cutoff, warnings, validation, fresh results and chart separation |
+
+### Solver and guardrails
+
+- JFET/d-MOSFET transfer: `ID = IDSS(1 - VGS/VP)^2`; cutoff at `VGS <= VP`.
+  JFET requires `VP <= VGS <= 0`; positive VGS produces a WARNING (forward-biased
+  gate). d-MOSFET allows positive VGS under the ideal model (enhancement note).
+- e-MOSFET transfer: `ID = K(VGS - VT)^2` for `VGS > VT`; `VGS <= VT` is CUTOFF.
+- Bias relation is written as `VGS = a - b*ID`: fixed `a=VG, b=0`; self
+  `a=0, b=RS`; divider `a=VG,R2/(R1+R2), b=RS`; feedback `a=VDD, b=RD`.
+  For `b>0`, a bracketed bisection over `(threshold, a)` finds the unique
+  monotonic physical root; algebraic roots outside the physical interval are
+  rejected. For `b=0`, VGS is direct. Node voltages use
+  `VS=ID*RS`, `VD=VDD-ID*RD`, `VG=VGS+VS`, `VDS=VD-VS`.
+- MODEL_VALID only when transfer/root checks and `VDS >= VGS - VP` (or
+  `VGS - VT`) pass; otherwise WARNING or CUTOFF is returned and no success is
+  claimed. Negative VDS and JFET positive VGS are explicit warnings.
+- Charts are separate according to physics: VGS-axis transfer + bias line and
+  VDS-axis DC drain load line, each with its own Q-point.
+- `GET /api/presets` returns only static metadata; every computed number comes
+  from the current `POST /api/analyze` body.
+
+### Run Lab 06 tests
+
+```bash
+python -m unittest discover -s tests -p "test_fet_analyzer.py" -v
+```
+
+---
+
+# Lab 05 legacy CLI — N-channel JFET Transfer & Self-Bias
 
 Standalone Python CLI project for Lab 05 (ENG29 2121). It analyses an
 N-channel JFET using the Shockley DC model:

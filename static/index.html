@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FET Bias &amp; Q-Point Analyzer · Lab 06 · ENG29 2121</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark">FET</span>
+    <div>
+      <h1>FET Bias &amp; Q-Point Analyzer</h1>
+      <p>Lab 06 · ENG29 2121 · N-channel DC Analysis (EE01–EE09)</p>
+    </div>
+  </div>
+  <div class="live-pill" id="livePill"><span class="dot"></span>คำนวณสดจาก Input ปัจจุบัน</div>
+</header>
+
+<main class="layout">
+  <aside class="sidebar">
+    <section class="panel">
+      <h2>ชุดทดสอบ / Presets</h2>
+      <div id="presetGrid" class="preset-grid"></div>
+    </section>
+
+    <section class="panel">
+      <h2>อุปกรณ์และวงจร</h2>
+      <div class="field-row">
+        <label for="device">Device</label>
+        <select id="device"></select>
+      </div>
+      <div class="field-row">
+        <label for="bias">Bias Topology</label>
+        <select id="bias"></select>
+      </div>
+      <div id="caseMeta" class="case-meta"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Inputs <span class="unit-tag">V · mA · kΩ · mA/V²</span></h2>
+      <div id="inputFields" class="inputs"></div>
+      <button id="analyzeBtn" class="primary-btn" type="button">คำนวณใหม่จาก Input ปัจจุบัน</button>
+      <p id="inputError" class="input-error" hidden></p>
+    </section>
+
+    <section class="panel reference">
+      <h2>Reference &amp; Units</h2>
+      <p>แรงดันทุกโหนดอ้างอิง <strong>Ground = 0 V</strong> · กระแส mA · ความต้านทาน kΩ · <strong>mA × kΩ = V</strong></p>
+      <p><strong>I<sub>G</sub> ≈ 0</strong> ในอุดมคติ: R<sub>G</sub> ไม่ทำให้เกิดแรงดันตกคร่อม จึงไม่มีผลต่อ DC Q-point (ยกเว้น R<sub>G</sub> ในวงจร Feedback ทำหน้าที่เชื่อม Drain→Gate)</p>
+      <p>ห้ามนำ Transfer Curve ไปวาดรวมกับ DC Drain Load Line บนแกนเดียวกัน — แอปนี้แยกกราฟ 2 ชุดตามหลักฟิสิกส์</p>
+    </section>
+  </aside>
+
+  <section class="workspace">
+    <div id="statusBanner" class="status-banner waiting">
+      <div class="status-icon">…</div>
+      <div>
+        <div class="status-title">กำลังโหลดข้อมูล Presets…</div>
+        <div class="status-sub">ทุกผลลัพธ์จะถูกคำนวณใหม่จาก Backend</div>
+      </div>
+    </div>
+
+    <div class="result-layout">
+      <section class="panel results-panel">
+        <div class="panel-head">
+          <h2>ผลลัพธ์ Q-Point &amp; Node Voltages</h2>
+          <span id="resultTitle" class="result-title"></span>
+        </div>
+        <div id="metricGrid" class="metric-grid"></div>
+        <div id="warningList" class="warning-list"></div>
+        <div id="noteList" class="note-list"></div>
+        <div class="region-line">
+          <span>Operating Region:</span>
+          <strong id="regionText">—</strong>
+          <span id="validityText" class="validity"></span>
+        </div>
+      </section>
+
+      <section class="panel schematic-panel">
+        <div class="panel-head">
+          <h2>วงจรที่ใช้คำนวณ</h2>
+          <span id="schematicTitle" class="result-title"></span>
+        </div>
+        <div id="schematic" class="schematic"></div>
+        <p class="schematic-note" id="schematicNote"></p>
+      </section>
+    </div>
+
+    <div class="charts-grid">
+      <article class="panel chart-card">
+        <div class="panel-head">
+          <div>
+            <h3>1 · Transfer Characteristic × Bias Line</h3>
+            <p class="chart-sub">แกน V<sub>GS</sub> (V) – I<sub>D</sub> (mA) · จุดตัดคือ Q(V<sub>GSQ</sub>, I<sub>DQ</sub>)</p>
+          </div>
+        </div>
+        <div class="chart-legend">
+          <span><i class="swatch teal"></i>Transfer curve</span>
+          <span><i class="swatch orange"></i>Bias line</span>
+          <span><i class="swatch dot red"></i>Q-point</span>
+        </div>
+        <div id="transferChart" class="chart"></div>
+      </article>
+
+      <article class="panel chart-card">
+        <div class="panel-head">
+          <div>
+            <h3>2 · DC Drain Load Line</h3>
+            <p class="chart-sub">แกน V<sub>DS</sub> (V) – I<sub>D</sub> (mA) · จุด Q(V<sub>DSQ</sub>, I<sub>DQ</sub>)</p>
+          </div>
+        </div>
+        <div class="chart-legend">
+          <span><i class="swatch blue"></i>DC load line</span>
+          <span><i class="swatch dot red"></i>Q-point</span>
+          <span class="physics-tag">แยกกราฟจาก Transfer ตามหลักฟิสิกส์</span>
+        </div>
+        <div id="loadChart" class="chart"></div>
+      </article>
+    </div>
+
+    <section class="panel equations-panel">
+      <h2>สมการ ขั้นตอนการแทนค่า และการตรวจเงื่อนไข</h2>
+      <ol id="equationSteps" class="steps"></ol>
+      <h3>Verification checks</h3>
+      <div class="table-wrap">
+        <table class="checks-table">
+          <thead><tr><th>Check</th><th>Expression / Substitution</th><th>Result</th></tr></thead>
+          <tbody id="checksBody"></tbody>
+        </table>
+      </div>
+      <p class="muted" id="modelBounds"></p>
+    </section>
+  </section>
+</main>
+
+<footer class="footer">
+  <span>FET Bias &amp; Q-Point Analyzer · Lab 06 · ENG29 2121</span>
+  <span id="stamp">—</span>
+</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>
